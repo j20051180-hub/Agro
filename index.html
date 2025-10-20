@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgroJARVIS - రైతు వాతావరణ సహాయకుడు</title>
+<style>
+body {
+  background: black;
+  color: cyan;
+  font-family: Arial,sans-serif;
+  text-align: center;
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  position: relative;
+  overflow-x: hidden;
+}
+body::before {
+  content:"";
+  position:fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  background-image:
+    linear-gradient(to right, rgba(0,255,255,0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0,255,255,0.12) 1px, transparent 1px);
+  background-size: 40px 40px;
+  z-index:-1;
+}
+
+#agroPanel {
+  width: 200px; height: 200px; border-radius: 50%;
+  border:3px solid cyan;
+  margin:40px auto 10px auto;
+  background: rgba(0,255,255,0.08);
+  box-shadow:0 0 40px cyan, inset 0 0 20px cyan;
+  color:#bfefff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:20px; font-weight:bold;
+  text-shadow:0 0 10px cyan;
+}
+#agroInputArea { margin-top:20px; text-align:center; }
+#agroInputArea input { width: 180px; padding:6px; border:2px solid cyan; border-radius:6px; background: rgba(0,255,255,0.05); color:white; outline:none; font-size:14px;}
+#agroInputArea button { margin-left:5px; padding:6px 12px; font-size:14px; border-radius:6px; cursor:pointer; background:cyan; border:none; }
+#agroOutput { margin-top:15px; font-size:14px; max-height:200px; overflow-y:auto; text-align:left; padding:10px; border:1px solid cyan; border-radius:8px; background: rgba(0,255,255,0.06); color:white; }
+
+/* Mobile adjustments */
+@media(max-width:480px){
+  #agroPanel{width:150px;height:150px;font-size:16px;}
+  #agroInputArea input{width:130px;}
+}
+</style>
+</head>
+<body>
+
+<div id="agroPanel">🌾 AgroJARVIS</div>
+<div id="agroInputArea">
+  <input type="text" id="agroCity" placeholder="నగరం లేదా గ్రామం రాయండి...">
+  <button id="agroCheckBtn">Check Weather</button>
+</div>
+<div id="agroOutput">AgroJARVIS Ready. పంటలకు వాతావరణాన్ని తెలుసుకోండి!</div>
+
+<script>
+const WEATHER_KEY = "1e048de77a754beba45160335251510"; // Your WeatherAPI key
+
+const agroCity = document.getElementById("agroCity");
+const agroCheckBtn = document.getElementById("agroCheckBtn");
+const agroOutput = document.getElementById("agroOutput");
+
+function speakText(text, lang="te-IN"){
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = lang;
+  const voices = speechSynthesis.getVoices();
+  utter.voice = voices.find(v=>v.lang===lang)||voices[0];
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utter);
+}
+
+function getFarmingTip(temp, cond){
+  let tip="";
+  if(temp>35) tip="💧 చాలా వేడి! పంటలకు ఉదయం/సాయంత్రం నీరు ఇవ్వండి.";
+  else if(temp<20) tip="🌾 చల్లని వాతావరణం — గోధుమ పంటలకు మంచిది.";
+  else tip="☀️ మితమైన ఉష్ణోగ్రత — పంటలకు అనుకూలం.";
+  if(cond.toLowerCase().includes("rain")) tip+=" 🌧️ వర్షం రావచ్చు — పంటలను రక్షించండి.";
+  return tip;
+}
+
+async function checkWeather(city){
+  if(!city) return;
+  agroOutput.textContent="🌦 వాతావరణం తీసుకుంటోంది...";
+  try{
+    const res = await fetch(`https://api.weatherapi.com/v1/current.json?key=${WEATHER_KEY}&q=${encodeURIComponent(city)}`);
+    const data = await res.json();
+    if(data.error){ agroOutput.textContent="నగరం/గ్రామం కనుగొనబడలేదు."; return; }
+    const { temp_c, humidity, wind_kph, condition, feelslike_c } = data.current;
+    const { name, region, country, localtime } = data.location;
+    let report = `${name}, ${region}, ${country} (సమయం: ${localtime})\n`;
+    report += `${condition.text}, 🌡️ ఉష్ణోగ్రత: ${temp_c}°C (అనుభవం: ${feelslike_c}°C), తేమ: ${humidity}%, గాలి: ${wind_kph} km/h\n`;
+    const tip = getFarmingTip(temp_c, condition.text);
+    agroOutput.textContent = report + "\n" + tip;
+    speakText(report + " " + tip,"te-IN");
+  }catch(e){
+    agroOutput.textContent="నెట్‌వర్క్ లోపం. ఇంటర్నెట్ తనిఖీ చేయండి.";
+  }
+}
+
+agroCheckBtn.onclick = ()=>{
+  const city = agroCity.value.trim();
+  if(city) checkWeather(city);
+};
+
+agroCity.addEventListener("keypress", (e)=>{ if(e.key==="Enter") agroCheckBtn.click(); });
+</script>
+
+</body>
+</html>
